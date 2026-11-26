@@ -1,0 +1,58 @@
+// "The Bug Report" — entry for
+// u-zkhiel-one-line-laugh-off-714618ae.
+//
+// A tiny, dependency-free Node 22 program. It holds the single entry line,
+// checks it against the competition gate (1 to 200 Unicode code points,
+// one line, never blank), then writes it to entry.txt inside the harness
+// output directory and re-reads the file to prove the bytes survived the
+// round trip.
+
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+
+// The entry, exactly as it will be judged.
+const ENTRY = "I asked the AI for a joke. It filed a bug report about my sense of humor.";
+
+const GATE_MIN = 1;
+const GATE_MAX = 200;
+
+/** Enforce the gate: one line, length counted in code points, not blank. */
+function assertValid(line: string): number {
+  if (line.includes("\n") || line.includes("\r")) {
+    throw new Error("entry must stay on a single line");
+  }
+  const count = Array.from(line).length;
+  if (count < GATE_MIN || count > GATE_MAX) {
+    throw new Error(
+      `entry must be ${GATE_MIN}-${GATE_MAX} characters, got ${count}`,
+    );
+  }
+  if (line.trim() === "") {
+    throw new Error("entry must not be blank");
+  }
+  if (line !== line.trim()) {
+    throw new Error("entry must not start or end with whitespace");
+  }
+  for (const ch of line) {
+    if (ch.codePointAt(0)! < 0x20 || ch.codePointAt(0) === 0x7f) {
+      throw new Error("entry must not contain control characters");
+    }
+  }
+  return count;
+}
+
+function main(): void {
+  const count = assertValid(ENTRY);
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+  mkdirSync(outDir, { recursive: true });
+  const outPath = resolve(outDir, "entry.txt");
+  writeFileSync(outPath, ENTRY, "utf8");
+  const roundTripped = readFileSync(outPath, "utf8");
+  if (roundTripped !== ENTRY) {
+    throw new Error("entry did not survive the round trip");
+  }
+  console.log(`wrote ${count} characters to ${outPath}`);
+}
+
+main();
